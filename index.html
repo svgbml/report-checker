@@ -2,6 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<!-- CSP -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Report Checker</title>
 <link rel="icon" href="data:,">
@@ -78,7 +79,13 @@ section input { flex:none; width:1.3rem; height:1.3rem; margin:.75rem .6rem 0 .2
 dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(40rem,92vw); color:var(--ink) }
 dialog::backdrop { background:rgba(27,34,48,.6) }
 dialog ul { padding-left:1.2rem; margin:.8rem 0; display:grid; gap:.4rem }
-dialog p { margin:.8rem 0; color:var(--dim) }
+dialog p { margin:.4rem 0 .8rem; color:var(--dim) }
+dialog h3 { margin:1.2rem 0 .2rem; font-size:1.05rem }
+dialog .row { align-items:center; gap:.5rem 1rem } dialog a { color:var(--pen) }
+.tick { display:flex; gap:.6rem; align-items:center; min-height:44px; cursor:pointer } .tick input { width:1.3rem; height:1.3rem; accent-color:var(--pen) }
+button:disabled { color:var(--dim); background:#eef1f5; border-color:var(--line); cursor:not-allowed }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1.25rem; background:#e8ecf5; border-bottom:1px solid var(--line) }
+#update p { flex:1 1 18rem }
 
 @media (min-width:900px) {
   body { min-height:100dvh; display:flex; flex-direction:column }
@@ -93,10 +100,16 @@ dialog p { margin:.8rem 0; color:var(--dim) }
 <body>
 <header id="top">
   <h1>Report Checker</h1>
-  <label class="file act"><span id="openText"></span><input type="file" id="file" accept=".docx"></label>
+  <label class="file act"><span id="openText"></span><input type="file" id="files" accept=".docx"></label>
+  <button type="button" id="clear" data-t="clear" hidden></button>
   <button type="button" id="help" data-t="help"></button>
   <button type="button" id="lang"></button>
 </header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
 <p id="status" role="status"></p>
 <main id="start">
   <div id="intro">
@@ -120,12 +133,21 @@ dialog p { margin:.8rem 0; color:var(--dim) }
 </main>
 <div id="hint" hidden data-t="release"></div>
 <dialog id="about" aria-labelledby="aboutTitle">
-  <h2 id="aboutTitle" data-t="aboutTitle"></h2>
-  <ul></ul>
-  <p data-t="privacy"></p>
-  <p>Report Checker <span id="version"></span></p>
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="tick"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <select id="theme" hidden></select><!-- kit.js expects it; this tool only has a light look, like the paper -->
   <form method="dialog"><button class="act" data-t="close"></button></form>
 </dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
 <script src="docx.js"></script>
 <script src="check.js"></script>
 <script src="example.js"></script>

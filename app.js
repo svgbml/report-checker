@@ -1,10 +1,6 @@
 'use strict';
-const VERSION = '1.0.0'; // same as the release tag, without the v
-const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let lang = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })() || (/^nl/i.test(navigator.language) ? 'nl' : 'en');
+// kit.js supplies $, el, t, lang, onFiles, seal and start. Opening a file calls seal(), after which the browser refuses every connection.
 const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
-const t = (k, v) => fill(TEXT[lang][k], v);
 
 let doc = null; // { name, example, blocks, image, findings, stats }
 let state = null; // text key shown in the status line
@@ -31,16 +27,18 @@ async function open(bytes, name, example) {
   $('desk').scrollTop = 0; scrollTo(0, 0);
 }
 
+function render() { // called at the start and after a change of language
+  if (doc) marks();
+  words();
+}
+
 function words() {
-  document.documentElement.lang = lang;
-  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   for (const e of document.querySelectorAll('[data-ta]')) e.setAttribute('aria-label', t(e.dataset.ta));
   $('sample').replaceChildren(...TEXT[lang].sample.map((x) => typeof x === 'string' ? x : el('mark', { className: x[0], textContent: x[1] })));
-  $('lang').textContent = t('other');
   $('openText').textContent = t(doc ? 'again' : 'open');
   $('status').textContent = state ? t(state) : '';
   $('status').className = state && !['busy', 'copied'].includes(state) ? 'bad' : '';
-  $('about').querySelector('ul').replaceChildren(...TEXT[lang].about.map((s) => el('li', { textContent: s })));
+  $('clear').hidden = !doc && !state;
   if (doc) { $('name').textContent = doc.example ? t('exampleName') : doc.name; points(); }
 }
 
@@ -50,7 +48,7 @@ function points() {
   $('left').textContent = !all.length ? t('leftNone') : open.length ? t('left', { n: open.length, all: all.length }) : t('allDone', { all: all.length });
   $('copy').hidden = !all.length; $('after').hidden = !all.length;
   $('groups').replaceChildren(...['src', 'fig', 'unit'].map((cat) => {
-    const mine = all.filter((f) => f.cat === cat), read = t('read' + cat[0].toUpperCase() + cat.slice(1), doc.stats);
+    const mine = all.filter((f) => f.cat === cat), read = t('read_' + cat, doc.stats);
     return el('section', { className: cat },
       el('h2', {}, el('span', { textContent: t(cat) })), el('p', { className: 'read', textContent: read }),
       mine.length ? el('ul', {}, ...mine.map((f) => point(f, all.indexOf(f)))) : el('p', { className: 'none', textContent: t('none') }));
@@ -139,21 +137,12 @@ function marks() {
 }
 
 // ---------- controls ----------
-async function take(file) { if (file) open(new Uint8Array(await file.arrayBuffer()), file.name); }
-$('file').onchange = (e) => { take(e.target.files[0]); e.target.value = ''; };
+onFiles(async ([file]) => open(new Uint8Array(await file.arrayBuffer()), file.name));
 $('example').onclick = () => open(Example.nl(), 'example', true);
-$('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; try { localStorage.setItem('lang', lang); } catch { /* not remembered */ } words(); if (doc) marks(); };
-$('help').onclick = () => $('about').showModal();
 $('back').onclick = () => (document.querySelector('.go[aria-current]') || $('side')).scrollIntoView({ block: 'center' });
 $('copy').onclick = async () => {
   const lines = ['src', 'fig', 'unit'].flatMap((cat) => { const m = doc.findings.filter((f) => f.cat === cat && !ticked.has(idOf(f))); return m.length ? [t(cat), ...m.map((f) => `- ${titleOf(f)}. ${moreOf(f)}`), ''] : []; });
   try { await navigator.clipboard.writeText(lines.join('\n')); state = 'copied'; } catch { state = 'noCopy'; }
   words();
 };
-let depth = 0;
-addEventListener('dragenter', (e) => { e.preventDefault(); depth++; $('hint').hidden = false; });
-addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; $('hint').hidden = true; } });
-addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); depth = 0; $('hint').hidden = true; take(e.dataTransfer.files[0]); });
-$('version').textContent = VERSION;
-words();
+start();
