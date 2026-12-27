@@ -22,6 +22,14 @@ Het werkt met vaste regels, zonder AI. Je verslag blijft op je eigen computer.
 
 Klik op een punt om de plek in je verslag te zien. Verbeter het in Word, sla op en open het bestand opnieuw. Het programma verandert zelf niets aan je verslag.
 
+## Updates
+
+Het programma zoekt hoogstens één keer per dag bij GitHub naar een nieuwe versie en zet die klaar. Met *Bijwerken* vervang je in Chrome en Edge het programma zelf; andere browsers slaan het nieuwe bestand op als download. Uitzetten kan bij *Uitleg*.
+
+Zoeken kan alleen als er geen verslag open is. Zodra je een verslag opent, blokkeert de browser elke verbinding, tot je op *Leegmaken* klikt. Er gaat dus niets uit je verslag naar internet.
+
+Had je al een versie van vóór 1.1.0? Die heeft geen updater, dus download de nieuwe één keer zelf.
+
 ## Waar je op moet letten
 
 - Het herkent verwijzingen met naam en jaartal (APA) en met nummers (Vancouver, IEEE). Voetnoten als bronvermelding herkent het niet.
@@ -40,11 +48,13 @@ Klik op een punt om de plek in je verslag te zien. Verbeter het in Word, sla op 
 
 ## Voor ontwikkelaars
 
-Er zijn geen dependencies. `docx.js` leest het Word-bestand, `check.js` bevat de controles, `app.js` de interface, `text.js` de teksten en `example.js` het verzonnen voorbeeld.
+Er zijn geen dependencies. `docx.js` leest het Word-bestand, `check.js` bevat de controles, `app.js` de interface, `text.js` de teksten en `example.js` het verzonnen voorbeeld. `kit.js`, `kit-text.js` en `build.js` komen ongewijzigd uit [tool-starter](https://github.com/svgbml/tool-starter); daar zit ook de updater in.
 
 ```
 node --test       # tests
 node build.js     # maakt dist/Report-Checker.html
 ```
 
-Het gebouwde bestand bevat een Content Security Policy die elke netwerkverbinding blokkeert.
+Het gebouwde bestand bevat een Content Security Policy die alleen verbinding met de eigen updates toestaat. Bij het openen van een verslag gaat ook die dicht.
+
+Nieuwe versie uitbrengen: verhoog `version` in `tool.js` en start bij *Actions* de workflow *Release*.

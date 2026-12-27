@@ -1,17 +1,17 @@
 'use strict';
 const TEXT = {
   nl: {
-    other: 'English', open: 'Open een verslag (.docx)', again: 'Ander verslag openen', release: 'Laat los om na te kijken',
+    app: 'Report Checker', open: 'Open een verslag (.docx)', again: 'Ander verslag openen', release: 'Laat los om na te kijken',
     startTitle: 'Kijk je verslag na voordat je docent dat doet',
     startText: 'Sleep je Word-bestand in dit venster. Je ziet welke bronverwijzingen niet kloppen, welke figuren je nergens noemt en waar je eenheden verschillend schrijft.',
     sample: ['Van elk monster werd ', ['unit', '50ul'], ' gebruikt, zoals beschreven door ', ['src', 'Hendriks\u00a0(2018)'], '. De opbrengst staat in ', ['fig', 'Figuur\u00a03'], '.'],
-    example: 'Bekijk een voorbeeld', privacy: 'Je verslag blijft op je eigen computer. Dit programma kan geen verbinding met internet maken en verandert niets aan je bestand.',
+    example: 'Bekijk een voorbeeld', privacy: 'Je verslag blijft op je eigen computer. Zodra je het opent, blokkeert de browser elke verbinding met internet. Je bestand verandert niet.',
     exampleName: 'Voorbeeld (verzonnen verslag)', busy: 'Bezig met lezen.', list: 'Punten', paper: 'Je verslag',
     src: 'Bronnen', fig: 'Figuren en tabellen', unit: 'Eenheden', none: 'Niets gevonden.',
-    readSrc: 'Bronnen in de lijst: {refs}. Verwijzingen in de tekst: {cites}.', readFig: 'Figuren: {figures}. Tabellen: {tables}. Verwijzingen ernaar: {mentions}.', readUnit: 'Getallen met een eenheid: {units}.',
+    read_src: 'Bronnen in de lijst: {refs}. Verwijzingen in de tekst: {cites}.', read_fig: 'Figuren: {figures}. Tabellen: {tables}. Verwijzingen ernaar: {mentions}.', read_unit: 'Getallen met een eenheid: {units}.',
     readHint: 'Klopt een aantal niet met je verslag? Dan heeft het programma daar iets niet herkend. Kijk dat deel zelf na.',
     left: 'Nog {n} van {all} punten', leftNone: 'Geen punten gevonden.', allDone: 'Alle {all} punten afgevinkt.',
-    check: 'Kijk dit na', done: 'Afvinken: {x}', next: 'Volgende plek ({k} van {n})', copy: 'Lijst kopiëren', copied: 'Lijst gekopieerd.', noCopy: 'Kopiëren lukte niet.', back: 'Terug naar de lijst', help: 'Uitleg', close: 'Sluiten', image: 'Afbeelding', notes: 'Voetnoten en eindnoten',
+    check: 'Kijk dit na', done: 'Afvinken: {x}', next: 'Volgende plek ({k} van {n})', copy: 'Lijst kopiëren', copied: 'Lijst gekopieerd.', noCopy: 'Kopiëren lukte niet.', back: 'Terug naar de lijst', image: 'Afbeelding', notes: 'Voetnoten en eindnoten',
     after: 'Verbeter de punten in Word, sla op en open het bestand opnieuw. Afgevinkte punten blijven afgevinkt.',
     oldDoc: 'Dit is een oud Word-bestand (.doc) of er zit een wachtwoord op. Sla het in Word op als .docx zonder wachtwoord en open dat.',
     notDocx: 'Dit is geen Word-bestand (.docx). Gebruik je Google Docs of Pages? Download je verslag daar dan als Word-bestand.',
@@ -37,8 +37,7 @@ const TEXT = {
     spaceNone: ['Geen spatie voor de eenheid', 'Zoals {b}, {nb} keer. Volgens de SI-regels hoort er een spatie tussen getal en eenheid.'],
     pctMix: ['Procent met en zonder spatie', '{na} keer zoals {a}, {nb} keer zoals {b}. Kies er één.'],
     decimalMix: ['Komma en punt door elkaar in getallen', '{na} keer zoals {a}, {nb} keer zoals {b}. In een Nederlands verslag hoort een komma.'],
-    aboutTitle: 'Uitleg',
-    about: [
+    limits: [
       'Het programma herkent verwijzingen met naam en jaartal (APA) en met nummers (Vancouver, IEEE).',
       'Het leest de tekst van je verslag, geen tekst in afbeeldingen, formules of kop- en voetteksten.',
       'Het kijkt of een bron in de lijst staat. Het kijkt niet of de bron bestaat of klopt met wat je schrijft.',
@@ -47,17 +46,17 @@ const TEXT = {
     ],
   },
   en: {
-    other: 'Nederlands', open: 'Open a report (.docx)', again: 'Open another report', release: 'Drop to check',
+    app: 'Report Checker', open: 'Open a report (.docx)', again: 'Open another report', release: 'Drop to check',
     startTitle: 'Check your report before your teacher does',
     startText: 'Drop your Word file in this window. You see which citations are wrong, which figures you never mention and where you write units in different ways.',
     sample: ['We used ', ['unit', '50ul'], ' of each sample, as described by ', ['src', 'Hendriks\u00a0(2018)'], '. The yield is shown in ', ['fig', 'Figure\u00a03'], '.'],
-    example: 'Look at an example', privacy: 'Your report stays on your own computer. This program cannot connect to the internet and does not change your file.',
+    example: 'Look at an example', privacy: 'Your report stays on your own computer. As soon as you open it, the browser blocks every internet connection. Your file does not change.',
     exampleName: 'Example (invented report, in Dutch)', busy: 'Reading.', list: 'Points', paper: 'Your report',
     src: 'Sources', fig: 'Figures and tables', unit: 'Units', none: 'Nothing found.',
-    readSrc: 'Sources in the list: {refs}. Citations in the text: {cites}.', readFig: 'Figures: {figures}. Tables: {tables}. Mentions: {mentions}.', readUnit: 'Numbers with a unit: {units}.',
+    read_src: 'Sources in the list: {refs}. Citations in the text: {cites}.', read_fig: 'Figures: {figures}. Tables: {tables}. Mentions: {mentions}.', read_unit: 'Numbers with a unit: {units}.',
     readHint: 'Does a count not match your report? Then the program missed something there. Check that part yourself.',
     left: '{n} of {all} points left', leftNone: 'No points found.', allDone: 'All {all} points ticked off.',
-    check: 'Have a look', done: 'Tick off: {x}', next: 'Next place ({k} of {n})', copy: 'Copy list', copied: 'List copied.', noCopy: 'Copying failed.', back: 'Back to the list', help: 'Help', close: 'Close', image: 'Image', notes: 'Footnotes and endnotes',
+    check: 'Have a look', done: 'Tick off: {x}', next: 'Next place ({k} of {n})', copy: 'Copy list', copied: 'List copied.', noCopy: 'Copying failed.', back: 'Back to the list', image: 'Image', notes: 'Footnotes and endnotes',
     after: 'Fix the points in Word, save, and open the file again. Points you ticked off stay ticked off.',
     oldDoc: 'This is an old Word file (.doc) or it has a password. Save it in Word as .docx without a password and open that.',
     notDocx: 'This is not a Word file (.docx). Using Google Docs or Pages? Download your report there as a Word file.',
@@ -83,8 +82,7 @@ const TEXT = {
     spaceNone: ['No space before the unit', 'As in {b}, {nb} times. SI rules put a space between number and unit.'],
     pctMix: ['Percent with and without a space', '{na} times as in {a}, {nb} times as in {b}. Pick one.'],
     decimalMix: ['Comma and point mixed in numbers', '{na} times as in {a}, {nb} times as in {b}. English reports use a point, Dutch ones a comma.'],
-    aboutTitle: 'Help',
-    about: [
+    limits: [
       'The program recognises citations with a name and year (APA) and with numbers (Vancouver, IEEE).',
       'It reads the text of your report, not text in images, equations, headers or footers.',
       'It checks whether a source is in the list. It does not check whether the source exists or supports what you write.',
