@@ -1,0 +1,100 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const Docx = require('./docx.js'), Check = require('./check.js'), { docx, p, table, nl } = require('./example.js');
+
+const check = async (...parts) => { const d = await Docx.read(docx(parts.join(''))); return { ...Check.run(d.blocks), blocks: d.blocks }; };
+const brief = (r, cat) => r.findings.filter((f) => !cat || f.cat === cat).map((f) => [f.key, f.v.cite || f.v.ref || f.v.fig || f.v.b || f.v.u || f.v.n].join(' '));
+const LIST = p('Literatuurlijst', 'Kop1');
+const src = async (body, ...refs) => brief(await check(p(body), LIST, ...refs.map((r) => p(r))), 'src');
+
+test('example: exactly the planted mistakes', async () => {
+  const r = Check.run((await Docx.read(nl())).blocks);
+  assert.deepEqual(brief(r), [
+    'cite_missing Hendriks, 2018', 'cite_year Jansen, 2020', 'unused Mulder, K., & Visser, T. (2017)',
+    'capUnused Figuur 2', 'figMissing Figuur 3',
+    'unitWrong ul', 'litreMix µL', 'spaceMix 50ul', 'decimalMix 8.2 ng',
+  ]);
+});
+
+test('citations that are fine give no finding', async () => {
+  assert.deepEqual(await src(
+    'Zie (Van den Berg, 2019, p. 12; NFI, 2020) en de Vries en Bakker (2021). Volgens Müller et al. (2018) klopt dit (Smit e.a., z.d.). Het Nederlands Forensisch Instituut (2020) ook. ' +
+    'Dit bleek later (Kok, geciteerd in Smit et al., z.d.) en (Achterberg, 2010, in Berg, 2019, p. 21) en het Rijksinstituut voor Volksgezondheid en Milieu (RIVM, 2022), later het RIVM (2022) en (Voedsel- en Warenautoriteit (NVWA), 2021), en (eerder beschreven door Berg, 2019) en (P. Bos, persoonlijke communicatie, 3 maart 2024). Gemeten op (12 maart 2024) met n (n = 20, 2020). Zie ook (WHO, 2022a, 2022b) en ("Losse titel", 2015). Dat staat in Berg (2019) en (ISO, 2017), gemaakt in (Microsoft Excel 2019).',
+    'Berg, J. van den. (2019). Titel. Uitgever.', 'Rijksinstituut voor Volksgezondheid en Milieu. (2022). Titel.', 'Voedsel- en Warenautoriteit. (2021). Titel.', 'Nederlands Forensisch Instituut. (2020). Titel. https://x.nl', 'Vries, H. de, & Bakker, M. (2021). Titel.',
+    'Müller, A., Kok, B., & Smit, C. (2018, 3 mei). Titel.', 'Smit, L., Kok, R., & Bos, A. (z.d.). Titel.', 'World Health Organization. (2022a). Titel.', 'World Health Organization. (2022b). Titel.', 'Losse titel. (2015). Site.', 'International Organization for Standardization. (2017). ISO/IEC 17025.'), []);
+});
+
+test('citations with a problem', async () => {
+  const refs = ['Jansen, P. (2019a). Een.', 'Jansen, P. (2019b). Twee.', 'Pietersen, K. (2020). Drie.', 'Bakker, A., & Smit, B. (2021). Vier.'];
+  assert.deepEqual(await src('A (Jansen, 2019). B (Pieterson, 2020). C (Bakker & Visser, 2021). D (Onbekend, 2011). Volgens Nieman (2012) ook. (Jansen, 2019a; Jansen, 2019b)', ...refs),
+    ['cite_letter Jansen, 2019', 'cite_spelling Pieterson, 2020', 'cite_coauthor Bakker & Visser, 2021', 'cite_missing Onbekend, 2011', 'cite_missing Nieman (2012)']);
+});
+
+test('no list, and a list nobody cites', async () => {
+  assert.deepEqual(brief(await check(p('Dit klopt (Jansen, 2019).'))), ['noList 1']);
+  assert.deepEqual(await src('Geen bronnen hier.', 'Jansen, P. (2019). Een.'), ['noCites 1']);
+});
+
+test('the list ends at the appendix', async () => {
+  const r = await check(p('Dit klopt (Jansen, 2019).'), LIST, p('Jansen, P. (2019). Een.'), p('Bijlage 1', 'Kop1'), p('Ruwe data van 12 maart 2020 en nog veel meer tekst in de bijlage.'));
+  assert.deepEqual(brief(r), []);
+  assert.equal(r.stats.refs, 1);
+});
+
+test('numbered citations: square, round and superscript', async () => {
+  const refs = ['1. Jansen P. Een. Blad. 2019;3:1.', '2. Bakker L. Twee. Blad. 2020;3:1.', '3. Smit K. Drie. Blad. 2021;3:1.'];
+  assert.deepEqual(await src('Dit klopt [1] en dat [4].', ...refs), ['numMissing 4', 'unused [2] Bakker L. Twee. Blad. (2020)', 'unused [3] Smit K. Drie. Blad. (2021)']);
+  assert.deepEqual(await src('Dit klopt [1-3].', ...refs), []);
+  assert.deepEqual(await src('Dit klopt (1,2) en dat (3).', ...refs), []);
+  const sup = (t) => `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>${t}</w:t></w:r>`;
+  const r = await check(`<w:p><w:r><w:t>Het oppervlak was 5 cm</w:t></w:r>${sup('2')}<w:r><w:t>. Dit is bekend.</w:t></w:r>${sup('1,3')}</w:p>`, LIST, ...refs.map((x) => p(x)));
+  assert.deepEqual(brief(r, 'src'), ['unused [2] Bakker L. Twee. Blad. (2020)']);
+});
+
+test('figure mentions: ranges, lists, panels, abbreviations', async () => {
+  const caps = [1, 2, 3, 4, 5, 6].map((n) => p(`Figuur ${n}. Titel.`, 'Bijschrift'));
+  assert.deepEqual(brief(await check(p('Zie figuren 1 t/m 3 en Fig. 4a en b. In Figuur 5 en 6 staat meer.'), ...caps)), []);
+  assert.deepEqual(brief(await check(p('Zie figuren 1, 2 en 3, figuur 4-5.'), ...caps)), ['capUnused Figuur 6']);
+  assert.deepEqual(brief(await check(p('Zie Figuur 3.1 en Tabel 2.'), p('Figuur 3-1 Titel', 'Bijschrift'), p('Tabel 2', 'Bijschrift'))), []);
+});
+
+test('a sentence that starts with Figuur 1 is not a caption', async () => {
+  const img = '<w:p><w:r><w:drawing><a:blip r:embed="x"/></w:drawing></w:r></w:p>';
+  assert.deepEqual(brief(await check(img, p('Figuur 1 Opstelling van de proef'), p('Figuur 1 laat zien dat het werkt.'))), []);
+  assert.deepEqual(brief(await check(img, p('Figuur 1 Opstelling van de proef'), p('Meer tekst.'))), ['capUnused Figuur 1']);
+});
+
+test('table of figures and table of contents do not count as a mention', async () => {
+  const toc = `<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \\c "Figuur"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Figuur 1. Titel 5</w:t></w:r></w:p><w:p><w:r><w:t>Figuur 2. Titel 6</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+  assert.deepEqual(brief(await check(toc, p('Zie Figuur 2.'), p('Figuur 1. Titel', 'Bijschrift'), p('Figuur 2. Titel', 'Bijschrift'))), ['capUnused Figuur 1']);
+});
+
+test('units: consistent text is left alone', async () => {
+  assert.deepEqual(brief(await check(p('Voeg 5 mL toe aan 200 µL (2 mg/mL, 0,5 M, pH 7,4) bij 37 °C, 5% CO2. In de 1990s, 3M tape, IL-2 g, 1.000 mg en 10 km.'))), []);
+});
+
+test('units: mixed notation', async () => {
+  assert.deepEqual(brief(await check(p('Voeg 5 ml, 6 ml en 7 mL toe.'))), ['litreMix mL']);
+  assert.deepEqual(brief(await check(p('Eerst 5 min, dan 10 min, dan 3 minuten en 30 sec.'))), ['unitWrong sec', 'unitWord minuten']);
+  assert.deepEqual(brief(await check(p('Los 5 % en 6% en 7% op bij 37 °C en 4°C.'))), ['spaceMix 4°C', 'pctMix 5 %']);
+  assert.deepEqual(brief(await check(p('Weeg 1,5 g en 2.5 g en 3,5 g.'))), ['decimalMix 2.5 g']);
+});
+
+test('deleted text is skipped, inserted text is read', async () => {
+  const r = await check('<w:p><w:del><w:r><w:delText>oud</w:delText><w:t>5 ml</w:t></w:r></w:del><w:ins><w:r><w:t>5 mL &amp; meer</w:t></w:r></w:ins></w:p>');
+  assert.equal(r.blocks[0].text, '5 mL & meer');
+});
+
+test('files that are not a .docx', async () => {
+  await assert.rejects(Docx.read(new Uint8Array(100)), { code: 'notDocx' });
+  await assert.rejects(Docx.read(Uint8Array.of(0xD0, 0xCF, 0x11, 0xE0, ...new Uint8Array(50))), { code: 'oldDoc' });
+  await assert.rejects(Docx.read(docx(p(''))), { code: 'empty' });
+});
+
+test('both languages have the same texts, and every finding has one', () => {
+  const TEXT = require('./text.js'), src = require('node:fs').readFileSync('check.js', 'utf8');
+  assert.deepEqual(Object.keys(TEXT.nl), Object.keys(TEXT.en));
+  for (const [, k] of src.matchAll(/key: '(\w+[a-z])'/g)) assert.ok(TEXT.nl[k], k);
+  for (const k of ['missing', 'year', 'letter', 'spelling', 'coauthor']) assert.ok(TEXT.nl['cite_' + k], k);
+  for (const k of ['unitWrong', 'litreMix', 'unitMix', 'unitWord', 'spaceMix', 'spaceNone', 'pctMix', 'decimalMix']) assert.ok(TEXT.nl[k], k);
+});

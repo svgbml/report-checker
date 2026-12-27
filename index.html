@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report Checker</title>
+<link rel="icon" href="data:,">
+<style>
+/* A marked-up report on a desk: the page stays plain Word, the three highlighters carry all the colour.
+   Pink = sources, blue = figures, yellow = units, in the list as well as on the page. */
+:root { --pink:#ffc9df; --pink-ink:#8c0f4c; --blue:#bfe0ff; --blue-ink:#0a4a86; --yellow:#ffe882; --yellow-ink:#665000;
+  --ink:#1b2230; --dim:#525c6e; --desk:#d5dbe3; --line:#c3cad4; --pen:#2b3a8c; --word:Aptos,Calibri,Carlito,"Segoe UI",sans-serif; color-scheme:light }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; color:var(--ink); background:#fff; font:16px/1.5 var(--word) }
+h1, h2, p, ul { margin:0 }
+button, .file { font:inherit; min-height:44px; padding:.4rem 1rem; border:1px solid var(--line); border-radius:3px; background:#fff; color:var(--ink); cursor:pointer }
+button:hover { border-color:var(--pen); color:var(--pen) }
+.act { background:var(--pen); border-color:var(--pen); color:#fff; font-weight:600; display:inline-flex; align-items:center; position:relative }
+.act:hover { background:#1d2866; color:#fff }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+:focus-visible, .file:focus-within { outline:3px solid #d2540a; outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem }
+
+#top { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.75rem 1.25rem; border-bottom:1px solid var(--line) }
+#top h1 { font-size:1.2rem; font-weight:700; margin-right:auto }
+#status:empty { display:none }
+#status { padding:.7rem 1.25rem; background:#e8ecf5 }
+#status.bad { background:#ffe3d6; color:#7c2400 }
+
+#intro { padding:clamp(2rem,8vh,6rem) clamp(1.25rem,5vw,5rem); display:grid; gap:1.4rem; justify-items:start; align-content:center }
+#show { background:var(--desk); display:grid; align-items:center; overflow:hidden; padding:2rem 0 2rem clamp(1.25rem,5vw,5rem) }
+#start #sample { background:#fff; margin:0; max-width:none; padding:clamp(2rem,6vw,5rem) clamp(1.5rem,4vw,4rem); font-size:clamp(1.3rem,2.3vw,2.1rem); line-height:1.75; box-shadow:0 1px 0 #aab3c0, 0 10px 24px -14px #2c3a55 }
+#sample mark { color:inherit; padding:.1em .1em; border-radius:2px }
+#start h2 { font-size:clamp(2.1rem,5vw,3.9rem); line-height:1.08; font-weight:700; max-width:17ch; letter-spacing:-.015em; text-wrap:balance }
+#start p { max-width:60ch; font-size:1.15rem }
+#start .small { font-size:1rem; color:var(--dim) }
+.key { display:flex; flex-wrap:wrap; gap:.5rem 1.2rem; list-style:none; padding:0; font-weight:600 }
+.key li, section h2 span { padding:.05em .4em; border-radius:2px }
+.key .src, .src h2 span, mark.src { background:var(--pink) }
+.key .fig, .fig h2 span, mark.fig { background:var(--blue) }
+.key .unit, .unit h2 span, mark.unit { background:var(--yellow) }
+
+#side { padding:1.25rem; display:grid; gap:1.4rem; align-content:start }
+#name { font-size:1.05rem; font-weight:600; overflow-wrap:anywhere }
+#left { font-size:1.7rem; line-height:1.2; font-weight:700 }
+#after, .read, .none, #readHint { color:var(--dim); font-size:.95rem }
+section h2 { font-size:1.15rem; margin-bottom:.25rem }
+section ul { list-style:none; padding:0; margin-top:.5rem; border-top:1px solid var(--line) }
+section li { display:flex; border-bottom:1px solid var(--line) }
+section input { flex:none; width:1.3rem; height:1.3rem; margin:.75rem .6rem 0 .2rem; accent-color:var(--pen); cursor:pointer }
+.go { flex:1; min-width:0; text-align:left; border:0; border-radius:0; padding:.6rem .5rem; display:grid; gap:.1rem; overflow-wrap:anywhere }
+.go b { font-weight:600; line-height:1.35 }
+.go span { color:var(--dim); font-size:.95rem; line-height:1.4 }
+.go em { font-style:normal; font-size:.95rem; color:#8a3d00 }
+.go i { font-style:normal; font-size:.95rem; color:var(--pen); text-decoration:underline }
+.go:hover { background:#f1f4f9 }
+.src .go[aria-current] { background:#ffe9f2 } .fig .go[aria-current] { background:#e4f2ff } .unit .go[aria-current] { background:#fff6cf }
+.ticked b { text-decoration:line-through; color:var(--dim) }
+
+#desk { background:var(--desk); padding:clamp(.75rem,3vw,2.5rem) }
+#paper { background:#fff; max-width:52rem; margin:0 auto; padding:clamp(1.25rem,6vw,5rem); box-shadow:0 1px 0 #aab3c0, 0 10px 24px -14px #2c3a55 }
+#paper p { margin:0 0 .75em; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere }
+#paper :is(h2,h3,h4,h5,h6) { margin:1.3em 0 .4em; line-height:1.25; font-size:1.05rem } #paper h2 { font-size:1.4rem } #paper h3 { font-size:1.18rem }
+#paper .title { font-size:2rem; line-height:1.2; font-weight:600 }
+#paper .caption { font-style:italic; color:#3c4658 }
+#paper .toc { color:var(--dim); margin-bottom:.2em }
+#paper mark { color:inherit; border-radius:2px; padding:.1em 0; cursor:pointer; box-decoration-break:clone; -webkit-box-decoration-break:clone }
+#paper mark.now { outline:2.5px solid var(--ink); outline-offset:1px }
+#paper img { max-width:100%; max-height:28rem; display:block; margin:0 auto }
+.pic { margin:1em 0; min-height:4rem; display:grid; place-items:center; background:#f0f2f6; color:var(--dim) }
+.pic:has(img) { background:none }
+.wide { overflow-x:auto; margin:0 0 1em }
+#paper table { border-collapse:collapse } #paper td { border:1px solid var(--line); padding:.3rem .6rem; vertical-align:top } #paper td p { margin:0 }
+
+#back { position:fixed; right:1rem; bottom:1rem; background:var(--pen); color:#fff; border-color:#fff; display:none }
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgba(43,58,140,.93); color:#fff; font-weight:700; font-size:2rem; pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(40rem,92vw); color:var(--ink) }
+dialog::backdrop { background:rgba(27,34,48,.6) }
+dialog ul { padding-left:1.2rem; margin:.8rem 0; display:grid; gap:.4rem }
+dialog p { margin:.8rem 0; color:var(--dim) }
+
+@media (min-width:900px) {
+  body { min-height:100dvh; display:flex; flex-direction:column }
+  #start { flex:1; display:grid; grid-template-columns:1.1fr 1fr }
+  body.has { height:100dvh }
+  #work { flex:1; min-height:0; display:grid; grid-template-columns:minmax(21rem,27rem) minmax(0,1fr) }
+  #side, #desk { overflow:auto; min-height:0 }
+}
+@media (max-width:899px) { .has #back { display:block } #side { padding-inline:.9rem } }
+</style>
+</head>
+<body>
+<header id="top">
+  <h1>Report Checker</h1>
+  <label class="file act"><span id="openText"></span><input type="file" id="file" accept=".docx"></label>
+  <button type="button" id="help" data-t="help"></button>
+  <button type="button" id="lang"></button>
+</header>
+<p id="status" role="status"></p>
+<main id="start">
+  <div id="intro">
+  <h2 data-t="startTitle"></h2>
+  <p data-t="startText"></p>
+  <ul class="key"><li class="src" data-t="src"></li><li class="fig" data-t="fig"></li><li class="unit" data-t="unit"></li></ul>
+  <button type="button" id="example" data-t="example"></button>
+  <p class="small" data-t="privacy"></p>
+  </div>
+  <div id="show" aria-hidden="true"><p id="sample"></p></div>
+</main>
+<main id="work" hidden>
+  <div id="side" role="region" data-ta="list" tabindex="-1">
+    <div><p id="name"></p><p id="left" role="status"></p><p id="after" data-t="after"></p></div>
+    <div id="groups" style="display:grid;gap:1.6rem"></div>
+    <p id="readHint" data-t="readHint"></p>
+    <div class="row"><button type="button" id="copy" data-t="copy"></button></div>
+  </div>
+  <div id="desk" role="region" data-ta="paper" tabindex="0"><article id="paper"></article></div>
+  <button type="button" id="back" data-t="back"></button>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="aboutTitle"></h2>
+  <ul></ul>
+  <p data-t="privacy"></p>
+  <p>Report Checker <span id="version"></span></p>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="docx.js"></script>
+<script src="check.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

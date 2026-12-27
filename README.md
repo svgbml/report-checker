@@ -1,0 +1,46 @@
+# Report Checker
+
+Kijkt een Word-verslag na op drie dingen die je zelf makkelijk mist:
+
+- **Bronnen:** verwijzingen die niet in de literatuurlijst staan, bronnen die je nergens noemt, en jaartallen of namen die verschillen
+- **Figuren en tabellen:** figuren die je nergens noemt, verwijzingen naar een figuur die niet bestaat, en dubbele nummers
+- **Eenheden:** `ml` naast `mL`, `50ul` naast `50 µL`, `sec` in plaats van `s`, en komma's en punten door elkaar in getallen
+
+Het werkt met vaste regels, zonder AI. Je verslag blijft op je eigen computer.
+
+*English: checks a Word report for citations missing from the reference list, figures never mentioned in the text, and inconsistent units. Runs offline in your browser; use the English button at the top right. Works on Dutch and English reports.*
+
+## Gebruiken
+
+1. Download `Report-Checker.html` bij [Releases](../../releases/latest).
+2. Dubbelklik op het bestand. Het opent in je browser en werkt ook zonder internet.
+3. Sleep je verslag (`.docx`) in het venster.
+
+Klik op een punt om de plek in je verslag te zien. Verbeter het in Word, sla op en open het bestand opnieuw. Het programma verandert zelf niets aan je verslag.
+
+## Waar je op moet letten
+
+- Het herkent verwijzingen met naam en jaartal (APA) en met nummers (Vancouver, IEEE). Voetnoten als bronvermelding herkent het niet.
+- Het kijkt of een bron in de lijst staat, niet of de bron bestaat of klopt met wat je schrijft.
+- Een figuur telt pas mee als er een bijschrift met een nummer bij staat, zoals `Figuur 1`.
+- Tekst in afbeeldingen, formules en kop- en voetteksten leest het niet.
+- Boven aan de lijst staat hoeveel bronnen, verwijzingen en figuren het heeft gevonden. Klopt dat niet met je verslag, kijk dat deel dan zelf na.
+- Geen punten is geen garantie.
+
+## Regels
+
+- Persoonlijke communicatie hoort niet in de literatuurlijst en wordt overgeslagen ([Hogeschool Rotterdam, APA 7](https://www.hogeschoolrotterdam.nl/globalassets/mediatheek/downloads/apa7-verwijswijzer-hr.pdf)).
+- Figuren zijn genummerd en worden in de tekst genoemd ([HAN, checklist APA 7](https://www.han.nl/over-de-han/organisatie/bedrijfsonderdelen/bibliotheek/apa/Checklist-APA-richtlijnen-APA7.pdf)).
+- Tussen getal en eenheid staat een spatie, ook bij °C ([NIST SP 811, hoofdstuk 7](https://www.nist.gov/pml/nist-guide-si-chapter-7)). Bij % let het programma alleen op of je het steeds hetzelfde doet.
+- Afkortingen als `sec` en `cc` zijn geen juiste symbolen ([NIST SP 811, hoofdstuk 6](https://www.nist.gov/pml/nist-guide-si-chapter-6)).
+
+## Voor ontwikkelaars
+
+Er zijn geen dependencies. `docx.js` leest het Word-bestand, `check.js` bevat de controles, `app.js` de interface, `text.js` de teksten en `example.js` het verzonnen voorbeeld.
+
+```
+node --test       # tests
+node build.js     # maakt dist/Report-Checker.html
+```
+
+Het gebouwde bestand bevat een Content Security Policy die elke netwerkverbinding blokkeert.
