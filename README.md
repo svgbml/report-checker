@@ -10,6 +10,10 @@ Het werkt met vaste regels, zonder AI. Je verslag blijft op je eigen computer.
 
 *English: checks a Word report for citations missing from the reference list, figures never mentioned in the text, and inconsistent units. Runs offline in your browser; use the English button at the top right. Works on Dutch and English reports.*
 
+<!-- screenshots:start -->
+<img src="docs/screenshots/overview.png" alt="Report Checker met het verzonnen voorbeeldverslag: links de gevonden punten, rechts het verslag met markeringen" width="1200">
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Download `Report-Checker.html` bij [Releases](../../releases/latest).

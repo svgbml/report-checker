@@ -1,0 +1,11 @@
+{
+  "build": "node build.js",
+  "page": "dist/Report-Checker.html",
+  "shots": [
+    {
+      "name": "overview",
+      "alt": "Report Checker met het verzonnen voorbeeldverslag: links de gevonden punten, rechts het verslag met markeringen",
+      "steps": [{ "click": "#example" }]
+    }
+  ]
+}
