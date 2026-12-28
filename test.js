@@ -4,7 +4,9 @@ const fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js'), TEXT = require('./text.js');
 for (const f of ['kit-text', 'kit']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
-const Docx = require('./docx.js'), Check = globalThis.Check = require('./check.js'), Structure = require('./structure.js'), Rubric = require('./rubric.js'), { docx, p, table, nl } = require('./example.js');
+const Docx = require('./docx.js'), Check = globalThis.Check = require('./check.js'), Structure = require('./structure.js'), Rubric = require('./rubric.js'), { docx, p, table, nl, sheet, xlsx, zip } = require('./example.js');
+globalThis.Docx = Docx;
+const Sheet = globalThis.Sheet = require('./sheet.js'), Numbers = require('./numbers.js');
 
 const check = async (...parts) => { const d = await Docx.read(docx(parts.join(''))); return { ...Check.run(d.blocks), blocks: d.blocks }; };
 const brief = (r, cat) => r.findings.filter((f) => !cat || f.cat === cat).map((f) => [f.key, f.v.cite || f.v.ref || f.v.fig || f.v.b || f.v.u || f.v.n].join(' '));
@@ -140,7 +142,66 @@ test('rubric: a table from Word, limits, and never more than what was counted', 
   assert.deepEqual(look('ten minste drie bronnen\nBevat een discussie\nGeen ik-vorm\nDe hypothese is helder\nGoed Nederlands').map((r) => r.slice(1)), [['fix', 'sources false 1'], ['fix', 'noSection false'], ['fix', 'person false 1'], ['seen', 'term null 1'], ['self']]);
 });
 
+// ---------- numbers against Excel ----------
+const against = async (rows, ...parts) => { const d = await Docx.read(docx(parts.join(''))); return Numbers.run([{ name: 'a.xlsx', sheets: await Sheet.read(xlsx(rows), 'a.xlsx') }], d.blocks, null); };
+const said = (r) => r.findings.map((f) => [f.key, f.v.x, f.v.ref?.at, f.v.list?.join('|')].filter(Boolean).join(' '));
+const cellsOf = (s) => s.cells.map((c) => [Sheet.at(c.r, c.c), c.v ?? c.t, ...(c.pct ? ['%'] : [])].join(' '));
+
+test('example: exactly the planted numbers', async () => {
+  const d = await Docx.read(nl()), r = Numbers.run([{ name: 'x', sheets: await Sheet.read(sheet(), 'x.xlsx') }], d.blocks, Check.run(d.blocks).list);
+  assert.deepEqual(said(r), ['numSwap 1,87 C2:C4', 'numCell 34,8 B3']);
+  assert.deepEqual(r.found.map((x) => [x.x, x.ref.at, x.ref.stat]), [['24,5', 'B2:B4', 'mean'], ['8.2', 'B4', undefined], ['31,0', 'B2', undefined], ['8,2', 'B4', undefined]]);
+  assert.equal(r.stats.skipped, 8);
+});
+
+test('written numbers: separators, powers, ranges and what is not a value', () => {
+  assert.deepEqual(['12', '1,5', '1.234', '1.234,5', '1.234.567', '3.2.1', '0,125', '1\u00a0200', '12.34,5'].map((s) => Numbers.readings(s).map((x) => x.v)), [[12], [1.5], [1.234, 1234], [1234.5], [1234567], [], [0.125], [1200], []]);
+  const read = (s) => Numbers.inText(s).filter((x) => x.measured).map((x) => [x.text, x.reads[0].v]);
+  assert.deepEqual(read('Er was 3,2 × 10⁵ en 1,5e-3 en 2·10^4 cellen, −4,5 °C, 24 ± 2 mm en 2,1–3,4 mg.'), [['3,2 × 10⁵', 320000], ['1,5e-3', 0.0015], ['2·10^4', 20000], ['−4,5', -4.5], ['24', 24], ['2', 2], ['2,1', 2.1], ['3,4', 3.4]]);
+  assert.deepEqual(read('In Figuur 2.1 en paragraaf 3.2 van 12-03-2024 om 12:30 uur (p < 0,05; SPSS 29.0; SARS-2; https://x.nl/1,5) met 3 monsters uit 2019.'), []);
+});
+
+test('numbers: rounding, percentages, means and sums', async () => {
+  const rows = [['a', 'b'], [2.345, 0.125], [7.1, 0.5], [9.955, 0.25]];
+  assert.deepEqual(said(await against(rows, p('Dit was 2,35 en 2,3 en 7,10 en 9,96, gemiddeld 6,47 ± 3,84, samen 19,40 en 12,5% of 50 %.'))), []);
+  assert.deepEqual(said(await against(rows, p('Dit was 2,36 mg.'))), ['numTypo 2,36 A2']);
+});
+
+test('numbers: what went wrong', async () => {
+  const rows = [['a'], [24.678], ['x'], [1830], ['x'], [-5.25]];
+  assert.deepEqual(said(await against(rows, p('We vonden 24,67 en 26,48 en 5,25.'))), ['numCut 24,67 A2', 'numSwap 26,48 A2', 'numSign 5,25 A6']);
+  assert.deepEqual(said(await against(rows, p('We vonden 24,86 en 1,83 en 99,1 en 0,3.'))), ['numSwap 24,86 A2', 'numShift 1,83 A4', 'numLost 99,1|0,3']);
+  assert.deepEqual(said(await against([['a'], [1000.4], ['x'], [2003], ['x'], [3071]], p('Het was 2,003 g en 3,071 g.'))), []); // 2,003 can be two thousand and three
+  assert.deepEqual(said(await against([['a'], [1234], ['x'], [2003], ['x'], [3071]], p('Het was 12,34 g en 20,03 g en 30,71 g.'))), ['numShifts 12,34 A2']);
+});
+
+test('numbers: only results are compared, tables by row and column name', async () => {
+  const rows = [['Monster', 'pH', 'Massa (g)'], ['A', 7.1, 3.25], ['B', 6.8, 3.52]];
+  const r = await against(rows, p('Methode', 'Kop1'), p('Er ging 9,99 mL bij.'), p('Resultaten', 'Kop1'), table([['Monster', 'pH', 'Massa (g)'], ['A', '6,8', '3,25 g'], ['B', '6,8', '3,5']]), p('Discussie', 'Kop1'), p('Methode B gaf 3,52 g.'));
+  assert.deepEqual(said(r), ['numCell 6,8 B2']); // 6,8 is in Excel, but not for A
+  assert.deepEqual([r.stats.compared, r.stats.skipped, r.found.length], [5, 1, 4]);
+  assert.deepEqual(said(await against(rows, table([['Monster', 'Massa (mg)'], ['A', '3250'], ['B', '3520']]))), ['numShifts 3250 C2']); // other unit, so not cell by cell
+});
+
+test('Excel files: shared texts, dates, percentages, formulas and prefixes', async () => {
+  const file = zip({
+    'xl/workbook.xml': '<x:workbook><x:sheets><x:sheet name="A &amp; B" r:id="r1"/><x:sheet name="Grafiek" r:id="r2"/></x:sheets></x:workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="r1" Target="/xl/worksheets/s.xml"/><Relationship Id="r2" Target="chartsheets/c.xml"/></Relationships>',
+    'xl/sharedStrings.xml': '<sst><si><t>Mon</t><r><t>ster</t></r><rPh><t>x</t></rPh></si><si><t>3,5</t></si></sst>',
+    'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="170" formatCode="dd/mm/yyyy"/><numFmt numFmtId="171" formatCode="[Red]0.0 &quot;mg&quot;"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="170"/><xf numFmtId="10"/><xf numFmtId="171"/></cellXfs></styleSheet>',
+    'xl/worksheets/s.xml': '<x:worksheet><x:sheetData><x:row r="2"><x:c r="B2" t="s"><x:v>0</x:v></x:c><x:c r="AA2" t="s"><x:v>1</x:v></x:c></x:row><x:row r="3"><x:c r="A3" s="1"><x:v>45000</x:v></x:c><x:c r="B3" s="2"><x:v>0.25</x:v></x:c><x:c r="C3" s="3"><x:f>1+1</x:f><x:v>2</x:v></x:c><x:c r="D3"><x:f>A1</x:f></x:c><x:c r="E3" t="e"><x:v>#DIV/0!</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+  });
+  const [s, ...more] = await Sheet.read(file, 'x.xlsx');
+  assert.deepEqual([s.name, s.empty, more.length, ...cellsOf(s)], ['A & B', 1, 0, 'B2 Monster', 'AA2 3.5', 'B3 0.25 %', 'C3 2']);
+  assert.deepEqual(cellsOf((await Sheet.read(new TextEncoder().encode('sep=;\r\nMonster;Massa\r\n1;3,25\r\n'), 'x.csv'))[0]), ['A1 Monster', 'B1 Massa', 'A2 1', 'B2 3.25']);
+  for (const [bytes, name, code] of [[nl(), 'x.xlsx', 'notSheet'], [new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0, 0]), 'x.xls', 'oldSheet'], [new TextEncoder().encode('geen getal'), 'x.csv', 'noNumbers'], [xlsx([['a']]), 'x.xlsx', 'noNumbers']]) {
+    await assert.rejects(Sheet.read(bytes, name), { code });
+    assert.ok(TEXT.nl[code]);
+  }
+});
+
 test('every finding has a text', () => {
+  for (const [k] of read('numbers.js').matchAll(/(?<=')num[A-Z]\w+(?=')/g)) assert.ok(TEXT.nl[k], k);
   const src = read('check.js');
   for (const [, k] of src.matchAll(/key: '(\w+[a-z])'/g)) assert.ok(TEXT.nl[k], k);
   for (const [, k] of read('structure.js').matchAll(/add\('(?:fix|check)', '(\w+)'/g)) assert.ok(TEXT.nl[k], k);

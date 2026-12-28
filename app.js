@@ -5,17 +5,26 @@ const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 let doc = null; // { name, example, blocks, image, findings, stats }
 let state = null; // text key shown in the status line
 let current = null, spot = 0, ticked = new Set(), urls = [];
-const CATS = ['src', 'fig', 'unit', 'abbr', 'head', 'rub'];
+const CATS = ['src', 'fig', 'unit', 'abbr', 'head', 'num', 'rub'];
 let rubric = '', editing = true; // the pasted rubric stays in memory only
+let sheets = [], sheetState = null, shown = false; // opened Excel files: { name, example, sheets }, in memory only
 const idOf = (f) => f.cat + f.key + JSON.stringify({ ...f.v, n: 0 }); // a count may change while you work on the point
-const titleOf = (f) => fill(TEXT[lang][f.key][0], f.v);
-const moreOf = (f) => f.cat === 'rub' ? (f.facts.length ? f.facts.map(factOf).join(' ') : t('rubSelf')) : fill(TEXT[lang][f.key][1], f.v);
+const SHEET = /\.(xlsx|xlsm|xls|xlsb|ods|csv|tsv|txt)$/i;
+const exact = (v) => num(+v.toPrecision(7), 10);
+function refOf(ref) { // where in Excel: "31,02 (Blad1, B2)" or "24,513 (gemiddelde van Blad1, B2:B4)"
+  const at = [ref.where, ref.at].filter(Boolean).join(', ');
+  return `${exact(ref.v)}${ref.pct ? '%' : ''} (${ref.stat ? t('stat_' + ref.stat, { at }) : at})`;
+}
+const varsOf = (v) => ({ ...v, ...(typeof v.ref === 'object' && { ref: refOf(v.ref) }), ...(v.list && { list: v.list.slice(0, 12).join('; ') + (v.list.length > 12 ? '; …' : '') }) }); // sources use ref too, for a text
+const titleOf = (f) => fill(TEXT[lang][f.key][0], varsOf(f.v));
+const moreOf = (f) => f.cat === 'rub' ? (f.facts.length ? f.facts.map(factOf).join(' ') : t('rubSelf')) : fill(TEXT[lang][f.key][1], varsOf(f.v));
 function factOf({ key, v }) {
   const lim = v.range && t('lim_' + v.range, { lo: num(v.lo ?? 0), hi: num(v.hi ?? 0) });
   return t('fact_' + key, { ...v, n: num(v.n ?? 0), lim, id: v.id && t('part_' + v.id) });
 }
 function assess() { // the rubric looks at the other findings, so it goes last
-  const own = doc.own;
+  doc.numbers = sheets.length ? Numbers.run(sheets, doc.blocks, doc.list) : null;
+  const own = doc.numbers ? [...doc.own, ...doc.numbers.findings] : doc.own;
   doc.findings = rubric.trim() ? [...own, ...Rubric.run(rubric, doc.blocks, doc.list, doc.stats, own)] : own;
 }
 
@@ -34,10 +43,31 @@ async function open(bytes, name, example) {
   }
   if (!doc || doc.name !== name) ticked = new Set();
   if (example && !rubric) { rubric = Example.rubric; editing = false; } else if (doc?.example && !example && rubric === Example.rubric) { rubric = ''; editing = true; }
-  doc = next; assess(); state = null; current = null;
+  if (example && !sheets.length) sheets = [{ name: 'DNA-isolatie.xlsx', example: true, sheets: await Sheet.read(Example.sheet(), 'x.xlsx') }];
+  else if (!example) sheets = sheets.filter((s) => !s.example);
+  doc = next; assess(); state = sheetState = null; current = null;
   $('start').hidden = true; $('work').hidden = false; document.body.className = 'has';
   words(); paper();
   $('desk').scrollTop = 0; scrollTo(0, 0);
+}
+
+// Excel files can come before or after the report. The same name again replaces the earlier one.
+async function openSheets(files) {
+  const add = [];
+  sheetState = null;
+  for (const f of files) {
+    try { add.push({ name: f.name, sheets: await Sheet.read(new Uint8Array(await f.arrayBuffer()), f.name) }); } catch (e) {
+      if (!e.code) console.error(e);
+      sheetState = { key: TEXT.nl[e.code] ? e.code : 'badSheet', name: f.name };
+    }
+  }
+  if (add.length) sheets = [...sheets.filter((s) => !s.example && !add.some((a) => a.name === s.name)), ...add];
+  if (!doc) { state = add.length ? 'sheetFirst' : sheetState.key; return words(); }
+  changed();
+}
+function changed() { // the numbers to compare with are different now
+  if (current && ['num', 'rub'].includes(current.cat)) current = null;
+  assess(); state = null; words(); marks();
 }
 
 function render() { // called at the start and after a change of language
@@ -50,7 +80,7 @@ function words() {
   $('sample').replaceChildren(...TEXT[lang].sample.map((x) => typeof x === 'string' ? x : el('mark', { className: x[0], textContent: x[1] })));
   $('openText').textContent = t(doc ? 'again' : 'open');
   $('status').textContent = state ? t(state) : '';
-  $('status').className = state && !['busy', 'copied'].includes(state) ? 'bad' : '';
+  $('status').className = state && !['busy', 'copied', 'sheetFirst'].includes(state) ? 'bad' : '';
   $('clear').hidden = !doc && !state;
   if (doc) { $('name').textContent = doc.example ? t('exampleName') : doc.name; points(); }
 }
@@ -66,13 +96,42 @@ function points() {
     return b;
   }));
   $('groups').replaceChildren(...CATS.map((cat) => {
-    const mine = all.filter((f) => f.cat === cat), read = t('read_' + cat, doc.stats);
+    const mine = all.filter((f) => f.cat === cat), read = cat === 'num' ? '' : t('read_' + cat, doc.stats);
     if (cat === 'rub') return rubricPart(mine, read, all);
+    if (cat === 'num') return numberPart(mine, all);
     return el('section', { className: cat, id: 'g-' + cat },
       el('h2', {}, el('span', { textContent: t(cat) })), el('p', { className: 'read', textContent: read }),
       mine.length ? el('ul', {}, ...mine.map((f) => point(f, all.indexOf(f)))) : el('p', { className: 'none', textContent: t('none') }));
   }));
   if (focus) document.querySelector(`[data-focus="${focus}"]`)?.focus({ preventScroll: true });
+}
+
+function numberPart(mine, all) {
+  const part = el('section', { className: 'num', id: 'g-num' }, el('h2', {}, el('span', { textContent: t('num') }))), say = (textContent, className = 'read') => part.append(el('p', { className, textContent }));
+  const input = el('input', { type: 'file', id: 'sheetFile', accept: '.xlsx,.xlsm,.csv,.tsv', multiple: true }), row = el('div', { className: 'row' }, el('label', { className: 'file' }, el('span', { textContent: t(sheets.length ? 'sheetMore' : 'sheetOpen') }), input));
+  input.dataset.focus = 'sheet';
+  input.onchange = () => { const list = [...input.files]; if (list.length) { seal(); openSheets(list); } };
+  if (sheets.length) {
+    const drop = el('button', { type: 'button', textContent: t('sheetDrop') });
+    drop.onclick = () => { sheets = []; sheetState = null; changed(); document.getElementById('sheetFile').focus(); };
+    row.append(drop);
+    const { stats, found } = doc.numbers;
+    say(t('sheetNames', { names: sheets.map((s) => s.name).join(', ') }));
+    say(t('read_num', stats) + (stats.skipped ? ' ' + t('numSkipped', { n: stats.skipped }) : ''));
+    if (stats.empty) say(t('numEmpty', { n: stats.empty }), 'bad');
+    if (!stats.compared) say(t('numNothing'), 'none');
+    else if (mine.length) part.append(el('ul', {}, ...mine.map((f) => point(f, all.indexOf(f)))));
+    else say(t('none'), 'none');
+    if (found.length) {
+      const list = el('details', { open: shown }, el('summary', { textContent: t('numFound', { n: found.length }) }), el('p', { className: 'read', textContent: t('numFoundHint') }),
+        el('table', {}, ...found.map((x) => el('tr', {}, el('th', { scope: 'row', textContent: x.x }), el('td', { textContent: refOf(x.ref) + (x.n > 1 ? ' ' + t('numMore', { n: x.n - 1 }) : '') })))));
+      list.ontoggle = () => { shown = list.open; };
+      part.append(list);
+    }
+  } else say(t('sheetWhy'));
+  if (sheetState) say(`${sheetState.name}: ${t(sheetState.key)}`, 'bad');
+  part.append(row);
+  return part;
 }
 
 function rubricPart(mine, read, all) {
@@ -183,11 +242,15 @@ function marks() {
 }
 
 // ---------- controls ----------
-onFiles(async ([file]) => open(new Uint8Array(await file.arrayBuffer()), file.name));
+onFiles(async (files) => { // a report, Excel files, or both at once
+  const tables = files.filter((f) => SHEET.test(f.name)), file = files.find((f) => !SHEET.test(f.name));
+  if (file) await open(new Uint8Array(await file.arrayBuffer()), file.name);
+  if (tables.length) await openSheets(tables);
+});
 $('example').onclick = () => open(Example.nl(), 'example', true);
 $('back').onclick = () => (document.querySelector('.go[aria-current]') || $('side')).scrollIntoView({ block: 'center' });
 $('copy').onclick = async () => {
-  const lines = CATS.flatMap((cat) => { const m = doc.findings.filter((f) => f.cat === cat && !ticked.has(idOf(f))); return m.length ? [t(cat), ...m.map((f) => `- ${titleOf(f)}. ${moreOf(f)}`), ''] : []; });
+  const lines = CATS.flatMap((cat) => { const m = doc.findings.filter((f) => f.cat === cat && !ticked.has(idOf(f))); return m.length ? [t(cat), ...m.map((f) => `- ${titleOf(f).replace(/([^?])$/, '$1.')} ${moreOf(f)}`), ''] : []; });
   try { await navigator.clipboard.writeText(lines.join('\n')); state = 'copied'; } catch { state = 'noCopy'; }
   words();
 };

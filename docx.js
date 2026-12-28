@@ -172,6 +172,6 @@ const Docx = (() => {
     if (!out.some((b) => b.text.trim())) throw fail('empty');
     return { blocks: out, image: zip.read };
   }
-  return { read };
+  return { read, entries, walk, attr, unescape };
 })();
 if (typeof module !== 'undefined') module.exports = Docx;
