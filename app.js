@@ -5,15 +5,27 @@ const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 let doc = null; // { name, example, blocks, image, findings, stats }
 let state = null; // text key shown in the status line
 let current = null, spot = 0, ticked = new Set(), urls = [];
-const idOf = (f) => f.cat + f.key + JSON.stringify(f.v);
-const titleOf = (f) => fill(TEXT[lang][f.key][0], f.v), moreOf = (f) => fill(TEXT[lang][f.key][1], f.v);
+const CATS = ['src', 'fig', 'unit', 'abbr', 'head', 'rub'];
+let rubric = '', editing = true; // the pasted rubric stays in memory only
+const idOf = (f) => f.cat + f.key + JSON.stringify({ ...f.v, n: 0 }); // a count may change while you work on the point
+const titleOf = (f) => fill(TEXT[lang][f.key][0], f.v);
+const moreOf = (f) => f.cat === 'rub' ? (f.facts.length ? f.facts.map(factOf).join(' ') : t('rubSelf')) : fill(TEXT[lang][f.key][1], f.v);
+function factOf({ key, v }) {
+  const lim = v.range && t('lim_' + v.range, { lo: num(v.lo ?? 0), hi: num(v.hi ?? 0) });
+  return t('fact_' + key, { ...v, n: num(v.n ?? 0), lim, id: v.id && t('part_' + v.id) });
+}
+function assess() { // the rubric looks at the other findings, so it goes last
+  const own = doc.own;
+  doc.findings = rubric.trim() ? [...own, ...Rubric.run(rubric, doc.blocks, doc.list, doc.stats, own)] : own;
+}
 
 async function open(bytes, name, example) {
   state = 'busy'; words();
   let next;
   try {
     const d = await Docx.read(bytes);
-    next = { name, example, ...d, ...Check.run(d.blocks) };
+    const c = Check.run(d.blocks), s = Structure.run(d.blocks, c.list);
+    next = { name, example, ...d, own: [...c.findings, ...s.findings], stats: { ...c.stats, ...s.stats }, list: c.list };
   } catch (e) {
     if (!e.code) console.error(e);
     state = TEXT.nl[e.code] ? e.code : 'unknown';
@@ -21,7 +33,8 @@ async function open(bytes, name, example) {
     return;
   }
   if (!doc || doc.name !== name) ticked = new Set();
-  doc = next; state = null; current = null;
+  if (example && !rubric) { rubric = Example.rubric; editing = false; } else if (doc?.example && !example && rubric === Example.rubric) { rubric = ''; editing = true; }
+  doc = next; assess(); state = null; current = null;
   $('start').hidden = true; $('work').hidden = false; document.body.className = 'has';
   words(); paper();
   $('desk').scrollTop = 0; scrollTo(0, 0);
@@ -47,25 +60,58 @@ function points() {
   const all = doc.findings, open = all.filter((f) => !ticked.has(idOf(f)));
   $('left').textContent = !all.length ? t('leftNone') : open.length ? t('left', { n: open.length, all: all.length }) : t('allDone', { all: all.length });
   $('copy').hidden = !all.length; $('after').hidden = !all.length;
-  $('groups').replaceChildren(...['src', 'fig', 'unit'].map((cat) => {
+  $('jump').replaceChildren(...CATS.map((cat) => {
+    const b = el('button', { type: 'button', className: cat }, `${t(cat)} `, el('b', {}, String(open.filter((f) => f.cat === cat).length)));
+    b.onclick = () => $('g-' + cat).scrollIntoView({ block: 'start' });
+    return b;
+  }));
+  $('groups').replaceChildren(...CATS.map((cat) => {
     const mine = all.filter((f) => f.cat === cat), read = t('read_' + cat, doc.stats);
-    return el('section', { className: cat },
+    if (cat === 'rub') return rubricPart(mine, read, all);
+    return el('section', { className: cat, id: 'g-' + cat },
       el('h2', {}, el('span', { textContent: t(cat) })), el('p', { className: 'read', textContent: read }),
       mine.length ? el('ul', {}, ...mine.map((f) => point(f, all.indexOf(f)))) : el('p', { className: 'none', textContent: t('none') }));
   }));
   if (focus) document.querySelector(`[data-focus="${focus}"]`)?.focus({ preventScroll: true });
 }
 
+function rubricPart(mine, read, all) {
+  const part = el('section', { className: 'rub', id: 'g-rub' }, el('h2', {}, el('span', { textContent: t('rub') })), el('p', { className: 'read', textContent: read }));
+  if (!editing && mine.length) {
+    const change = el('button', { type: 'button', textContent: t('rubChange') });
+    change.onclick = () => { editing = true; points(); document.querySelector('#rubricText').focus(); };
+    part.append(el('ul', {}, ...mine.map((f) => point(f, all.indexOf(f)))), change);
+    return part;
+  }
+  const area = el('textarea', { id: 'rubricText', rows: 7, value: rubric, spellcheck: false }), go = el('button', { type: 'button', className: 'act', textContent: t('rubGo') });
+  const label = el('label', { htmlFor: 'rubricText', textContent: t('rubPaste') });
+  area.oninput = () => { rubric = area.value; };
+  go.onclick = () => {
+    if (!doc.example) seal();
+    editing = !Rubric.parse(rubric).length;
+    if (current?.cat === 'rub') current = null;
+    assess(); points(); marks();
+  };
+  part.append(label, area, go);
+  return part;
+}
+
 function point(f, i) {
   const id = idOf(f), box = el('input', { type: 'checkbox', checked: ticked.has(id) }), on = f === current;
   box.setAttribute('aria-label', t('done', { x: titleOf(f) })); box.dataset.focus = 'c' + i;
   box.onchange = () => { box.checked ? ticked.add(id) : ticked.delete(id); points(); marks(); };
-  const go = el('button', { type: 'button', className: 'go' }, el('b', { textContent: titleOf(f) }), el('span', { textContent: moreOf(f) }));
+  const go = el('button', { type: 'button', className: 'go' }, el('b', { textContent: titleOf(f) }));
+  if (f.cat !== 'rub') go.append(el('span', { textContent: moreOf(f) }));
+  else {
+    if (f.more) go.append(el('span', { textContent: f.more }));
+    for (const x of f.facts) go.append(el('span', { className: x.ok === false ? 'no' : '', textContent: (x.ok === false ? '✗ ' : x.ok ? '✓ ' : '') + factOf(x) }));
+    if (f.level !== 'fix') go.append(el('em', { textContent: t('rubSelf') }));
+  }
   if (f.level === 'check') go.append(el('em', { textContent: t('check') }));
   if (on && f.places.length > 1) go.append(el('i', { textContent: t('next', { k: spot + 1, n: f.places.length }) }));
   go.dataset.focus = 'g' + i;
   if (on) go.setAttribute('aria-current', 'true');
-  go.onclick = () => select(f, f === current ? (spot + 1) % f.places.length : 0, true);
+  go.onclick = () => select(f, f === current ? (spot + 1) % (f.places.length || 1) : 0, true);
   return el('li', { className: ticked.has(id) ? 'ticked' : '' }, box, go);
 }
 
@@ -117,7 +163,7 @@ function picture(name) {
 
 function marks() {
   const by = new Map();
-  for (const f of doc.findings) f.places.forEach((p, k) => { if (!by.has(p.b)) by.set(p.b, []); by.get(p.b).push({ ...p, f, k, now: f === current && k === spot, off: ticked.has(idOf(f)) }); });
+  for (const f of doc.findings) f.places.forEach((p, k) => { if (p.quiet && f !== current) return; if (!by.has(p.b)) by.set(p.b, []); by.get(p.b).push({ ...p, f, k, now: f === current && k === spot, off: ticked.has(idOf(f)) }); });
   const notes = $('notes');
   if (notes) notes.textContent = t('notes');
   for (const e of $('paper').querySelectorAll('[data-b]')) {
@@ -141,7 +187,7 @@ onFiles(async ([file]) => open(new Uint8Array(await file.arrayBuffer()), file.na
 $('example').onclick = () => open(Example.nl(), 'example', true);
 $('back').onclick = () => (document.querySelector('.go[aria-current]') || $('side')).scrollIntoView({ block: 'center' });
 $('copy').onclick = async () => {
-  const lines = ['src', 'fig', 'unit'].flatMap((cat) => { const m = doc.findings.filter((f) => f.cat === cat && !ticked.has(idOf(f))); return m.length ? [t(cat), ...m.map((f) => `- ${titleOf(f)}. ${moreOf(f)}`), ''] : []; });
+  const lines = CATS.flatMap((cat) => { const m = doc.findings.filter((f) => f.cat === cat && !ticked.has(idOf(f))); return m.length ? [t(cat), ...m.map((f) => `- ${titleOf(f)}. ${moreOf(f)}`), ''] : []; });
   try { await navigator.clipboard.writeText(lines.join('\n')); state = 'copied'; } catch { state = 'noCopy'; }
   words();
 };

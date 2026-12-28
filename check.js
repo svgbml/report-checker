@@ -401,8 +401,8 @@ const Check = (() => {
   function run(blocks) {
     const stats = {}, list = findList(blocks);
     const findings = [...sources(blocks, list, stats), ...figures(blocks, list, stats), ...units(blocks, list, stats)];
-    return { findings, stats };
+    return { findings, stats, list };
   }
-  return { run };
+  return { run, UNITS };
 })();
 if (typeof module !== 'undefined') module.exports = Check;

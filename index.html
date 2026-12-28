@@ -7,9 +7,9 @@
 <title>Report Checker</title>
 <link rel="icon" href="data:,">
 <style>
-/* A marked-up report on a desk: the page stays plain Word, the three highlighters carry all the colour.
-   Pink = sources, blue = figures, yellow = units, in the list as well as on the page. */
-:root { --pink:#ffc9df; --pink-ink:#8c0f4c; --blue:#bfe0ff; --blue-ink:#0a4a86; --yellow:#ffe882; --yellow-ink:#665000;
+/* A marked-up report on a desk: the page stays plain Word, the highlighters carry all the colour. Pink = sources, blue = figures,
+   yellow = units, green = abbreviations, orange = headings, lilac = rubric, in the list as well as on the page. */
+:root { --pink:#ffc9df; --pink-ink:#8c0f4c; --blue:#bfe0ff; --blue-ink:#0a4a86; --yellow:#ffe882; --yellow-ink:#665000; --green:#c3eeb0; --orange:#ffd0a1; --lilac:#ddd0ff;
   --ink:#1b2230; --dim:#525c6e; --desk:#d5dbe3; --line:#c3cad4; --pen:#2b3a8c; --word:Aptos,Calibri,Carlito,"Segoe UI",sans-serif; color-scheme:light }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
@@ -41,6 +41,17 @@ button:hover { border-color:var(--pen); color:var(--pen) }
 .key .src, .src h2 span, mark.src { background:var(--pink) }
 .key .fig, .fig h2 span, mark.fig { background:var(--blue) }
 .key .unit, .unit h2 span, mark.unit { background:var(--yellow) }
+.key .abbr, .abbr h2 span, mark.abbr { background:var(--green) }
+.key .head, .head h2 span, mark.head { background:var(--orange) }
+.key .rub, .rub h2 span, mark.rub { background:var(--lilac) }
+#jump { display:flex; flex-wrap:wrap; gap:.4rem }
+#jump button { padding:.3rem .6rem; border:0; color:var(--ink); font-size:.95rem }
+#jump button:hover { text-decoration:underline }
+#jump .src { background:var(--pink) } #jump .fig { background:var(--blue) } #jump .unit { background:var(--yellow) } #jump .abbr { background:var(--green) } #jump .head { background:var(--orange) } #jump .rub { background:var(--lilac) }
+.rub label { display:block; margin:.6rem 0 .3rem }
+#rubricText { width:100%; font:inherit; padding:.6rem; border:1px solid #7d889a; border-radius:3px; color:var(--ink); resize:vertical }
+.rub > button { margin-top:.6rem }
+.go .no { color:#9b2c00; font-weight:600 }
 
 #side { padding:1.25rem; display:grid; gap:1.4rem; align-content:start }
 #name { font-size:1.05rem; font-weight:600; overflow-wrap:anywhere }
@@ -56,7 +67,7 @@ section input { flex:none; width:1.3rem; height:1.3rem; margin:.75rem .6rem 0 .2
 .go em { font-style:normal; font-size:.95rem; color:#8a3d00 }
 .go i { font-style:normal; font-size:.95rem; color:var(--pen); text-decoration:underline }
 .go:hover { background:#f1f4f9 }
-.src .go[aria-current] { background:#ffe9f2 } .fig .go[aria-current] { background:#e4f2ff } .unit .go[aria-current] { background:#fff6cf }
+.src .go[aria-current] { background:#ffe9f2 } .fig .go[aria-current] { background:#e4f2ff } .unit .go[aria-current] { background:#fff6cf } .abbr .go[aria-current] { background:#e8f9e1 } .head .go[aria-current] { background:#ffeedd } .rub .go[aria-current] { background:#f1ecff }
 .ticked b { text-decoration:line-through; color:var(--dim) }
 
 #desk { background:var(--desk); padding:clamp(.75rem,3vw,2.5rem) }
@@ -115,7 +126,7 @@ button:disabled { color:var(--dim); background:#eef1f5; border-color:var(--line)
   <div id="intro">
   <h2 data-t="startTitle"></h2>
   <p data-t="startText"></p>
-  <ul class="key"><li class="src" data-t="src"></li><li class="fig" data-t="fig"></li><li class="unit" data-t="unit"></li></ul>
+  <ul class="key"><li class="src" data-t="src"></li><li class="fig" data-t="fig"></li><li class="unit" data-t="unit"></li><li class="abbr" data-t="abbr"></li><li class="head" data-t="head"></li><li class="rub" data-t="rub"></li></ul>
   <button type="button" id="example" data-t="example"></button>
   <p class="small" data-t="privacy"></p>
   </div>
@@ -124,6 +135,7 @@ button:disabled { color:var(--dim); background:#eef1f5; border-color:var(--line)
 <main id="work" hidden>
   <div id="side" role="region" data-ta="list" tabindex="-1">
     <div><p id="name"></p><p id="left" role="status"></p><p id="after" data-t="after"></p></div>
+    <div id="jump"></div>
     <div id="groups" style="display:grid;gap:1.6rem"></div>
     <p id="readHint" data-t="readHint"></p>
     <div class="row"><button type="button" id="copy" data-t="copy"></button></div>
@@ -150,6 +162,8 @@ button:disabled { color:var(--dim); background:#eef1f5; border-color:var(--line)
 <script src="kit.js"></script>
 <script src="docx.js"></script>
 <script src="check.js"></script>
+<script src="structure.js"></script>
+<script src="rubric.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>
 <script src="app.js"></script>
