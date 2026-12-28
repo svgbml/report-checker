@@ -36,9 +36,9 @@ const Example = (() => {
     p('Aan elk monster werd 200 µl lysisbuffer en 20 µl proteïnase K toegevoegd. De buizen stonden 10 min bij 56 °C. Daarna werd 200 µL ethanol toegevoegd en 1 min gecentrifugeerd bij 8000 rpm. Het DNA werd geëlueerd in 50ul TE-buffer. De opzet staat in Figuur 1.'),
     p('Figuur 1. Schema van de DNA-isolatie.', 'Bijschrift'),
     p('3 Resultaten', 'Kop1'),
-    p('De gemiddelde concentratie was 24,5 ng/µl, zie Tabel 1. De A260/A280-verhouding lag bij alle monsters boven de grens (Jansen, 2020). Monster 3 bleef met 8.2 ng/µl achter, zoals te zien is in Figuur 3.'),
+    p('De gemiddelde concentratie was 24,5 ng/µl, zie Tabel 1. De A260/A280-verhouding was gemiddeld 1,87 en lag bij alle monsters boven de grens (Jansen, 2020). Monster 3 bleef met 8.2 ng/µl achter, zoals te zien is in Figuur 3.'),
     p('Tabel 1. DNA-concentratie per monster.', 'Bijschrift'),
-    table([['Monster', 'Concentratie (ng/µl)'], ['1', '31,0'], ['2', '34,3'], ['3', '8,2']]),
+    table([['Monster', 'Concentratie (ng/µl)'], ['1', '31,0'], ['2', '34,8'], ['3', '8,2']]),
     p('Figuur 2. Concentratie per monster.', 'Bijschrift'),
     p('4 Conclusie', 'Kop1'),
     p('Literatuurlijst', 'Kop1'),
@@ -48,6 +48,14 @@ const Example = (() => {
     p('Vries, H. de, & Bakker, M. (2021). DNA uit wangslijmvlies. Voorbeelduitgever.'),
   ].join(''));
   const rubric = ['Het verslag heeft een inleiding, methode, resultaten, discussie en conclusie', 'Minimaal 5 bronnen', 'Het verslag telt maximaal 1.500 woorden', 'Onpersoonlijk geschreven', 'De conclusie geeft antwoord op de onderzoeksvraag'].join('\n');
-  return { nl, rubric, docx, p, table, zip };
+  // The measurements behind that report: rows of numbers and texts become one worksheet.
+  const xlsx = (rows, extra = {}) => zip({
+    'xl/workbook.xml': '<workbook><sheets><sheet name="Metingen" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${rows.map((r) => `<row>${r.map((c) => typeof c === 'number' ? `<c><v>${c}</v></c>` : `<c t="inlineStr"><is><t>${esc(c)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`,
+    ...extra,
+  });
+  const sheet = () => xlsx([['Monster', 'Concentratie (ng/µl)', 'A260/A280'], [1, 31.02, 1.8], [2, 34.28, 1.82], [3, 8.24, 1.72]]);
+  return { nl, rubric, docx, p, table, zip, xlsx, sheet };
 })();
 if (typeof module !== 'undefined') module.exports = Example;

@@ -1,0 +1,3 @@
+- Zoekt de getallen uit je resultaten op in je Excel- of CSV-bestand, ook als gemiddelde, standaarddeviatie of som van een kolom.
+- Wijst op mogelijke fouten, zoals omgewisselde cijfers, verkeerd afronden en een verschoven komma.
+- Tabellen met dezelfde rij- en kolomnamen als in Excel worden per cel vergeleken.
