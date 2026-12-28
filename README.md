@@ -51,8 +51,8 @@ Had je al een versie van vóór 1.1.0? Die heeft geen updater, dus download de n
 
 - Persoonlijke communicatie hoort niet in de literatuurlijst en wordt overgeslagen ([Hogeschool Rotterdam, APA 7](https://www.hogeschoolrotterdam.nl/globalassets/mediatheek/downloads/apa7-verwijswijzer-hr.pdf)).
 - Figuren zijn genummerd en worden in de tekst genoemd ([HAN, checklist APA 7](https://www.han.nl/over-de-han/organisatie/bedrijfsonderdelen/bibliotheek/apa/Checklist-APA-richtlijnen-APA7.pdf)).
-- Tussen getal en eenheid staat een spatie, ook bij °C ([NIST SP 811, hoofdstuk 7](https://www.nist.gov/pml/nist-guide-si-chapter-7)). Bij % let het programma alleen op of je het steeds hetzelfde doet.
-- Afkortingen als `sec` en `cc` zijn geen juiste symbolen ([NIST SP 811, hoofdstuk 6](https://www.nist.gov/pml/nist-guide-si-chapter-6)).
+- Tussen getal en eenheid staat een spatie, ook bij °C ([NIST SP 811, hoofdstuk 7](https://www.nist.gov/pml/special-publication-811/nist-guide-si-chapter-7-rules-and-style-conventions-expressing-values)). Bij % let het programma alleen op of je het steeds hetzelfde doet.
+- Afkortingen als `sec` en `cc` zijn geen juiste symbolen ([NIST SP 811, hoofdstuk 6](https://www.nist.gov/pml/special-publication-811/nist-guide-si-chapter-6-rules-and-style-conventions-printing-and-using)).
 - Leg een afkorting uit bij het eerste gebruik, in de samenvatting apart, en laat woordenboekwoorden en maateenheden weg ([APA, afkortingen](https://apastyle.apa.org/style-grammar-guidelines/abbreviations/definition)).
 - Gebruik niet één losse subkop ([APA, koppen](https://apastyle.apa.org/style-grammar-guidelines/paper-format/headings)). De andere controles op koppen zijn eigen keuzes van dit programma.
 
