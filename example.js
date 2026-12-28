@@ -31,21 +31,23 @@ const Example = (() => {
   const nl = () => docx([
     p('DNA-isolatie uit wangslijmvlies', 'Titel'),
     p('1 Inleiding', 'Kop1'),
-    p('Wangslijmvlies is een bruikbare bron van DNA voor onderzoek (De Vries & Bakker, 2021). Volgens Smit et al. (2019) hangt de opbrengst vooral af van de lysis. Eerder onderzoek vond geen verschil tussen mannen en vrouwen (Hendriks, 2018).'),
+    p('Wangslijmvlies is een bruikbare bron van DNA voor onderzoek (De Vries & Bakker, 2021). Het DNA kan daarna worden vermeerderd met een polymerase chain reaction (PCR). Volgens Smit et al. (2019) hangt de opbrengst vooral af van de lysis. Eerder onderzoek vond geen verschil tussen mannen en vrouwen (Hendriks, 2018).'),
     p('2 Materiaal en methode', 'Kop1'),
-    p('Aan elk monster werd 200 µl lysisbuffer en 20 µl proteïnase K toegevoegd. De buizen stonden 10 min bij 56 °C. Daarna werd 200 µL ethanol toegevoegd en 1 min gecentrifugeerd bij 8000 rpm. Het DNA werd geëlueerd in 50ul buffer. De opzet staat in Figuur 1.'),
+    p('Aan elk monster werd 200 µl lysisbuffer en 20 µl proteïnase K toegevoegd. De buizen stonden 10 min bij 56 °C. Daarna werd 200 µL ethanol toegevoegd en 1 min gecentrifugeerd bij 8000 rpm. Het DNA werd geëlueerd in 50ul TE-buffer. De opzet staat in Figuur 1.'),
     p('Figuur 1. Schema van de DNA-isolatie.', 'Bijschrift'),
     p('3 Resultaten', 'Kop1'),
     p('De gemiddelde concentratie was 24,5 ng/µl, zie Tabel 1. De A260/A280-verhouding lag bij alle monsters boven de grens (Jansen, 2020). Monster 3 bleef met 8.2 ng/µl achter, zoals te zien is in Figuur 3.'),
     p('Tabel 1. DNA-concentratie per monster.', 'Bijschrift'),
     table([['Monster', 'Concentratie (ng/µl)'], ['1', '31,0'], ['2', '34,3'], ['3', '8,2']]),
     p('Figuur 2. Concentratie per monster.', 'Bijschrift'),
+    p('4 Conclusie', 'Kop1'),
     p('Literatuurlijst', 'Kop1'),
     p('Jansen, P. (2021). Zuiverheid van DNA meten met UV-spectrofotometrie. Voorbeelduitgever.'),
     p('Mulder, K., & Visser, T. (2017). Werken met spin-kolommen. Voorbeelduitgever.'),
     p('Smit, L., Kok, R., & Meijer, A. (2019). Lysis van epitheelcellen. Voorbeeldtijdschrift, 4(2), 11–19.'),
     p('Vries, H. de, & Bakker, M. (2021). DNA uit wangslijmvlies. Voorbeelduitgever.'),
   ].join(''));
-  return { nl, docx, p, table, zip };
+  const rubric = ['Het verslag heeft een inleiding, methode, resultaten, discussie en conclusie', 'Minimaal 5 bronnen', 'Het verslag telt maximaal 1.500 woorden', 'Onpersoonlijk geschreven', 'De conclusie geeft antwoord op de onderzoeksvraag'].join('\n');
+  return { nl, rubric, docx, p, table, zip };
 })();
 if (typeof module !== 'undefined') module.exports = Example;

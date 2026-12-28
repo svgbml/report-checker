@@ -4,7 +4,7 @@ const fs = require('node:fs'), { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js'), TEXT = require('./text.js');
 for (const f of ['kit-text', 'kit']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
-const Docx = require('./docx.js'), Check = require('./check.js'), { docx, p, table, nl } = require('./example.js');
+const Docx = require('./docx.js'), Check = globalThis.Check = require('./check.js'), Structure = require('./structure.js'), Rubric = require('./rubric.js'), { docx, p, table, nl } = require('./example.js');
 
 const check = async (...parts) => { const d = await Docx.read(docx(parts.join(''))); return { ...Check.run(d.blocks), blocks: d.blocks }; };
 const brief = (r, cat) => r.findings.filter((f) => !cat || f.cat === cat).map((f) => [f.key, f.v.cite || f.v.ref || f.v.fig || f.v.b || f.v.u || f.v.n].join(' '));
@@ -95,9 +95,56 @@ test('files that are not a .docx', async () => {
   await assert.rejects(Docx.read(docx(p(''))), { code: 'empty' });
 });
 
+// ---------- abbreviations, headings, rubric ----------
+const KOP3 = '<w:styles>' + [['Kop1', 'heading 1'], ['Kop2', 'heading 2'], ['Kop3', 'heading 3'], ['Inhopg1', 'toc 1'], ['Bijschrift', 'caption']].map(([id, n]) => `<w:style w:styleId="${id}"><w:name w:val="${n}"/></w:style>`).join('') + '</w:styles>';
+const whole = async (...parts) => {
+  const { blocks } = await Docx.read(docx(parts.join(''), { 'word/styles.xml': KOP3 })), c = Check.run(blocks), s = Structure.run(blocks, c.list);
+  return { blocks, list: c.list, stats: { ...c.stats, ...s.stats }, findings: [...c.findings, ...s.findings], tell: s.findings.map((f) => [f.key, f.v.h || f.v.a || ''].join(' ').trim()) };
+};
+
+test('example: planted abbreviation, heading and rubric points', async () => {
+  const { blocks } = await Docx.read(nl()), c = Check.run(blocks), s = Structure.run(blocks, c.list);
+  assert.deepEqual(s.findings.map((f) => f.key + ' ' + (f.v.a || f.v.h)), ['abbrNone TE', 'abbrOnce PCR', 'headEmpty 4 Conclusie']);
+  const r = Rubric.run(require('./example.js').rubric, blocks, c.list, { ...c.stats, ...s.stats }, [...c.findings, ...s.findings]);
+  assert.deepEqual(r.map((x) => x.level), ['fix', 'fix', 'seen', 'seen', 'fix']);
+});
+
+test('abbreviations: explained ones are fine, also translated, plural and turned around', async () => {
+  assert.deepEqual((await whole(p('De polymerasekettingreactie (PCR) werkt; PCR is snel. Short tandem repeats (STR’s) en STR-loci. ANOVA (analysis of variance) geeft p, ANOVA werkt. Het Nederlands Forensisch Instituut (NFI, 2020) en het NFI. Ook de World Health Organization (WHO, 2017).'),
+    p('NaCl, MgCl2, KOH, DNA, D3S1358, GATTACA, hoofdstuk IV, 5 MHz, GraphPad en dit is NIET zo, niet echt. Zie https://x.nl/ABC.'))).tell, []);
+});
+
+test('abbreviations with a problem', async () => {
+  assert.deepEqual((await whole(p('De RFU was hoog. Relative fluorescence units (RFU) zijn eenheden. In EDTA. Limit of detection (LOD).'), p('Weer relative fluorescence units (RFU).'))).tell, ['abbrLate RFU', 'abbrTwice RFU', 'abbrNone EDTA', 'abbrOnce LOD']);
+});
+
+test('list of abbreviations, as table and as lines', async () => {
+  assert.deepEqual((await whole(p('Afkortingen', 'Kop1'), table([['PCR', 'polymerase chain reaction'], ['LOD', 'limit of detection']]), p('Tekst', 'Kop1'), p('Met PCR.'))).tell, ['abbrListed LOD']);
+  assert.deepEqual((await whole(p('Lijst van afkortingen', 'Kop1'), p('PCR: polymerase chain reaction'), p('Tekst', 'Kop1'), p('Met PCR.'))).tell, []);
+});
+
+test('headings: a good outline gives nothing', async () => {
+  assert.deepEqual((await whole(p('1 Inleiding\t3', 'Inhopg1'), p('2 Methode\t4', 'Inhopg1'), p('1 Inleiding', 'Kop1'), p('a'), p('2 Methode', 'Kop1'), p('2.1 Een', 'Kop2'), p('a'), p('2.2 Twee', 'Kop2'), p('a'))).tell, []);
+});
+
+test('headings with a problem', async () => {
+  assert.deepEqual((await whole(p('1 Inleiding\t3', 'Inhopg1'), p('2 Werkwijze\t4', 'Inhopg1'), p('1 Inleiding', 'Kop1'), p('a'), p('2 Methode', 'Kop1'), p('2.1 Een:', 'Kop2'), p('a'), p('2.3 Drie', 'Kop2'), p('a'), p('3 Resultaten', 'Kop1'), p('Diep', 'Kop3'), p('a'), p('4 Slot', 'Kop1'), p('4.1 Een', 'Kop2'), p('a'), p('5 Leeg', 'Kop1'))).tell,
+    ['headDot 2.1 Een:', 'headSkip Diep', 'headLone 4.1 Een', 'headEmpty 5 Leeg', 'headNumber 2.3 Drie', 'tocOld 2 Werkwijze', 'tocMissing 2 Methode']);
+});
+
+test('rubric: a table from Word, limits, and never more than what was counted', async () => {
+  const w = await whole(p('Samenvatting', 'Kop1'), p('een twee drie vier vijf zes'), p('Methode', 'Kop1'), p('Wij deden dit met een hypothese.'), p('Literatuurlijst', 'Kop1'), p('Jansen, P. (2019). Een titel van tien woorden telt hier dus niet mee.'));
+  const look = (text) => Rubric.run(text, w.blocks, w.list, w.stats, []).map((r) => [r.v.text, r.level, ...r.facts.map((f) => `${f.key} ${f.ok} ${f.v.n ?? ''}`.trim())]);
+  assert.deepEqual(look('Criterium\tOnvoldoende\tGoed\n1. Samenvatting van maximaal 5 woorden\tte lang\tkort\n\n'), [['Samenvatting van maximaal 5 woorden', 'fix', 'wordsIn false 6', 'section true']]);
+  assert.deepEqual(look('10-20 woorden\nminimaal 2.000 woorden\n12 woorden (± 10%)\n12 woorden'), [['10-20 woorden', 'seen', 'words true 12'], ['minimaal 2.000 woorden', 'fix', 'words false 12'], ['12 woorden (± 10%)', 'seen', 'words true 12'], ['12 woorden', 'seen', 'words null 12']]);
+  assert.deepEqual(look('ten minste drie bronnen\nBevat een discussie\nGeen ik-vorm\nDe hypothese is helder\nGoed Nederlands').map((r) => r.slice(1)), [['fix', 'sources false 1'], ['fix', 'noSection false'], ['fix', 'person false 1'], ['seen', 'term null 1'], ['self']]);
+});
+
 test('every finding has a text', () => {
   const src = read('check.js');
   for (const [, k] of src.matchAll(/key: '(\w+[a-z])'/g)) assert.ok(TEXT.nl[k], k);
+  for (const [, k] of read('structure.js').matchAll(/add\('(?:fix|check)', '(\w+)'/g)) assert.ok(TEXT.nl[k], k);
+  for (const [, , k] of read('rubric.js').matchAll(/\b(add|count|points)\((?:p\.length \? )?'(\w+)'/g)) assert.ok(TEXT.nl['fact_' + k], k);
   for (const k of ['missing', 'year', 'letter', 'spelling', 'coauthor']) assert.ok(TEXT.nl['cite_' + k], k);
   for (const k of ['unitWrong', 'litreMix', 'unitMix', 'unitWord', 'spaceMix', 'spaceNone', 'pctMix', 'decimalMix']) assert.ok(TEXT.nl[k], k);
 });
